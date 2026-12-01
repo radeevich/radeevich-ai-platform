@@ -1,3 +1,0 @@
-module.exports = (req, res) => {
-  res.status(200).json({ version: "2.0.0", timestamp: new Date().toISOString() });
-};

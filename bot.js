@@ -851,21 +851,9 @@ export default async function handler(req, res) {
         return res.status(200).json({ ok: true });
       }
 
-      // Команда /radar или /scan для Юрия — мгновенный запуск поиска заказов
+      // Команда /radar отключена
       if (isYuri && (text === '/radar' || text === '/scan' || text === '🔍 Радар')) {
-        await sendSafeMessage(chatId, '🔍 <b>Запускаю радар заказов...</b>\nПроверяю Telegram-каналы и биржи...');
-        try {
-          const radarRes = await fetch(`${WEBAPP_URL}/api/radar`);
-          const rData = await radarRes.json();
-          await sendSafeMessage(
-            chatId,
-            `✅ <b>Сканирование завершено (${rData.duration_sec || 2}с)!</b>\n` +
-            `• Проверено заказов: ${rData.scanned_leads || 0}\n` +
-            `• Новых отправлено выше: ${rData.new_leads_alerted || 0}`
-          );
-        } catch (e) {
-          await sendSafeMessage(chatId, `⚠️ Ошибка вызова радара: ${e.message}`);
-        }
+        await sendSafeMessage(chatId, 'ℹ️ <b>Автономный радар заказов отключён.</b>\nСпам-рассылка полностью остановлена.');
         return res.status(200).json({ ok: true });
       }
 
@@ -877,8 +865,7 @@ export default async function handler(req, res) {
           '• <code>/kp [описание задачи]</code> — Мгновенно составить продающее КП для клиента\n' +
           '• <code>/post [тема]</code> — Сгенерировать виральный пост для TenChat / TG\n' +
           '• <code>/pitch [ниша/агентство]</code> — Сформировать партнерское предложение\n' +
-          '• <code>/radar</code> — Запустить принудительный скан каналов и бирж\n' +
-          '• <code>/crm</code> — Посмотреть аналитику и базу лидов\n\n' +
+                    '• <code>/crm</code> — Посмотреть аналитику и базу лидов\n\n' +
           '<i>Пример: напишите прямо в чат:\n<code>/kp Бот для доставки цветов с корзиной и amoCRM</code></i>';
         await sendSafeMessage(chatId, cmoMenu);
         return res.status(200).json({ ok: true });
