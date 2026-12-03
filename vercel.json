@@ -44,16 +44,16 @@
       "source": "/(.*)",
       "headers": [
         {
-          "key": "Access-Control-Allow-Origin",
-          "value": "*"
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
         },
         {
-          "key": "X-Frame-Options",
-          "value": "ALLOWALL"
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
         },
         {
           "key": "Content-Security-Policy",
-          "value": "frame-ancestors * https://web.telegram.org https://desktop.telegram.org https://macos.telegram.org 'self'"
+          "value": "frame-ancestors 'self' https://radeevich.ru https://www.radeevich.ru https://web.telegram.org https://desktop.telegram.org https://macos.telegram.org https://oauth.telegram.org"
         }
       ]
     },

@@ -878,30 +878,58 @@ function getFallbackRagAnswer(text) {
   );
 }
 
+// In-memory sliding rate limiter (Защита от флуда и исчерпания API квот)
+const ipRateLimitMap = new Map();
+function checkRateLimit(ip, maxRequests = 15, windowMs = 60000) {
+  const now = Date.now();
+  const rec = ipRateLimitMap.get(ip) || { count: 0, resetAt: now + windowMs };
+  if (now > rec.resetAt) {
+    rec.count = 1;
+    rec.resetAt = now + windowMs;
+    ipRateLimitMap.set(ip, rec);
+    return false;
+  }
+  rec.count++;
+  ipRateLimitMap.set(ip, rec);
+  return rec.count > maxRequests;
+}
+
 export default async function handler(req, res) {
-  // CORS configuration
-  res.setHeader('Access-Control-Allow-Origin', '*');
+  // 1. Строгий CORS Whitelist (защита от несанкционированных вызовов с чужих сайтов)
+  const origin = req.headers.origin;
+  const ALLOWED_ORIGINS = [
+    'https://radeevich.ru',
+    'https://www.radeevich.ru',
+    'https://web.telegram.org',
+    'https://desktop.telegram.org',
+    'https://macos.telegram.org',
+    'https://oauth.telegram.org'
+  ];
+
+  if (origin && ALLOWED_ORIGINS.includes(origin)) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
+  } else if (!origin) {
+    // Входящий хук Telegram Bot API или серверный вызов без Origin
+    res.setHeader('Access-Control-Allow-Origin', 'https://radeevich.ru');
+  } else {
+    res.setHeader('Access-Control-Allow-Origin', 'https://radeevich.ru');
+  }
+
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With');
 
   if (req.method === 'OPTIONS') {
     return res.status(200).end();
   }
 
+  // 2. Безопасный GET (без утечки версии, моделей, CRM и внутренней карты архитектуры)
   if (req.method === 'GET') {
     if (req.query?.cron === 'followup' || req.headers?.['x-vercel-cron']) {
       const stats = await runFollowupEngine();
       return res.status(200).json({ ok: true, cron: 'followup', stats });
     }
-    return res.status(200).json({
-      status: 'active',
-      version: '3.1.0-followup',
-      bot: '@radeevich_bot',
-      owner: '@radeevich',
-      engine: 'Groq LLM 120B (Active) + CRM + AutoFollowup',
-      crm_users: memoryCache.size,
-      uptime: '24/7/365 Vercel Serverless Webhook',
-    });
+    return res.status(200).json({ ok: true, status: 'operational' });
   }
 
   if (req.method !== 'POST') {
@@ -918,6 +946,12 @@ export default async function handler(req, res) {
   // 1. Direct AI Chat Widget from website or Telegram Mini App
   if (req.body && req.body.action === 'ai_chat') {
     try {
+      // Защита Rate Limit: макс 15 запросов в минуту с одного IP
+      const clientIp = (req.headers['x-forwarded-for'] || req.socket?.remoteAddress || '127.0.0.1').split(',')[0].trim();
+      if (checkRateLimit(clientIp, 15, 60000)) {
+        return res.status(429).json({ ok: false, error: 'Слишком много запросов. Пожалуйста, подождите 1 минуту.' });
+      }
+
       const userMessage = (req.body.message || '').trim();
       const source = req.body.source || 'website';
       const history = Array.isArray(req.body.history) ? req.body.history : [];
