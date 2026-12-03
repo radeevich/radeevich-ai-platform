@@ -244,7 +244,7 @@ async function callGroqLLM(userQuery, history = []) {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        model: 'llama-3.3-70b-versatile',
+        model: 'qwen/qwen3.8-27b',
         messages: messages,
         max_tokens: 450,
         temperature: 0.3,
@@ -338,7 +338,7 @@ async function generateCMO(type, query) {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        model: 'llama-3.3-70b-versatile',
+        model: 'qwen/qwen3.8-27b',
         messages: [
           { role: 'system', content: CMO_PROMPT },
           { role: 'user', content: userInstruction }
