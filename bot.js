@@ -475,8 +475,9 @@ function getFallbackRagAnswer(text) {
   }
 
   if (
-    q.includes('цена') || q.includes('стоим') || q.includes('скольк') ||
+    q.includes('цен') || q.includes('стоим') || q.includes('скольк') ||
     q.includes('прайс') || q.includes('тариф') || q.includes('бюджет') ||
+    q.includes('смет') || q.includes('гарант') || q.includes('услов') ||
     q.includes('брониров') || q.includes('бот')
   ) {
     return (
