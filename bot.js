@@ -995,6 +995,22 @@ export default async function handler(req, res) {
           ],
         });
         await sendAlertToYuri(user, 'Изучает список 8 кейсов');
+      } else if (text.startsWith('/app')) {
+        await sendSafeMessage(chatId, '📱 <b>Интерактивный Telegram Mini App:</b>\n\nВ приложении доступны все 8 боевых кейсов, интерактивный конфигуратор сметы и 6 инженерных гарантий качества.', {
+          inline_keyboard: [
+            [{ text: '📱 Открыть Mini App', web_app: { url: WEBAPP_URL } }],
+            [{ text: '🧮 Открыть калькулятор сметы', web_app: { url: `${WEBAPP_URL}?tab=calc` } }],
+          ],
+        });
+        await sendAlertToYuri(user, 'Открыл Mini App через команду /app');
+      } else if (text.startsWith('/calc')) {
+        await sendSafeMessage(chatId, '🧮 <b>Интерактивный расчёт сметы проекта:</b>\n\nВыберите решение (от 29 900 ₽), нужные интеграции (СБП, CRM, RAG) и зафиксируйте смету со 100% зачётом аудита.', {
+          inline_keyboard: [
+            [{ text: '🧮 Рассчитать смету онлайн', web_app: { url: `${WEBAPP_URL}?tab=calc` } }],
+            [{ text: '💬 Написать Юрию лично ↗', url: 'https://t.me/radeevich' }],
+          ],
+        });
+        await sendAlertToYuri(user, 'Открыл калькулятор через /calc');
       } else if (text.startsWith('/contact')) {
         await sendSafeMessage(chatId, '💬 <b>Прямой контакт Юрия Радеевича в Telegram:</b> @radeevich\n\nПишите в любое время — обсудим задачу и запустим прототип за 24–48 часов!');
       } else {
