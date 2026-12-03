@@ -2,7 +2,7 @@
 // Enterprise Grade Architecture (24/7/365, 0 Rubles, Zero Downtime)
 
 const BOT_TOKEN = process.env.BOT_TOKEN || 'YOUR_TELEGRAM_BOT_TOKEN';
-const ADMIN_CHAT_ID = process.env.ADMIN_CHAT_ID || 'YOUR_ADMIN_CHAT_ID';
+const ADMIN_CHAT_ID = process.env.ADMIN_CHAT_ID || '6577104926';
 const GROQ_API_KEY = process.env.GROQ_API_KEY || 'YOUR_GROQ_API_KEY';
 
 const WEBAPP_URL = 'https://radeevich.ru/app/';
@@ -954,27 +954,142 @@ export default async function handler(req, res) {
 
       const text = msg.text.trim();
 
-      // Команда /stats для Юрия (CRM-сводка)
-      if (isYuri && (text === '/stats' || text === '/crm' || text === '/leads')) {
+      // Панель управления для Юрия
+      if (isYuri && (text === '/admin' || text === '⚙️ Админка' || text === '/help_admin')) {
+        const adminMenu = 
+          '👑 <b>ПАНЕЛЬ УПРАВЛЕНИЯ БОТОМ (@radeevich)</b>\n\n' +
+          '📊 <b>База подписчиков:</b>\n' +
+          '• <code>/stats</code> (или <code>/users</code>, <code>/crm</code>) — Список пользователей, их ID и активность\n\n' +
+          '📢 <b>Рассылки и сообщения:</b>\n' +
+          '• <code>/send [ID] [текст]</code> — Отправить сообщение конкретному пользователю\n' +
+          '• <code>/broadcast [текст]</code> — Разослать сообщение ВСЕМ подписчикам бота\n\n' +
+          '🎯 <b>AI CMO (Маркетинг на Groq LLM):</b>\n' +
+          '• <code>/kp [задача]</code> — Составить продающее КП для клиента\n' +
+          '• <code>/post [тема]</code> — Сгенерировать виральный пост для соцсетей\n' +
+          '• <code>/pitch [ниша]</code> — Сформировать партнёрский оффер\n\n' +
+          '<i>💡 Пример отправки в личку:\n<code>/send 467162427 Здравствуйте! Готов показать тестовый стенд.</code></i>';
+        await sendSafeMessage(chatId, adminMenu);
+        return res.status(200).json({ ok: true });
+      }
+
+      // Команда /stats /users /crm для Юрия
+      if (isYuri && (text === '/stats' || text === '/crm' || text === '/leads' || text === '/users')) {
         await loadCrmData();
-        const total = memoryCache.size;
         let listText = '';
         let i = 1;
 
         for (const [id, val] of memoryCache.entries()) {
-          if (id !== ADMIN_CHAT_ID && id !== 'test') {
+          if (String(id) !== String(ADMIN_CHAT_ID) && id !== 'test' && /^\d+$/.test(id)) {
             const timeAgo = formatDuration(Date.now() - (val.last_seen || Date.now()));
             listText += `<b>${i++}. ${val.first_name || 'Лид'}</b> (${val.username || id})\n` +
-              `   • Сообщений: ${val.count || 1} | Был: ${timeAgo} назад\n` +
-              `   • Последнее: <i>"${(val.last_action || '').slice(0, 45)}..."</i>\n\n`;
+              `   🆔 ID: <code>${id}</code>\n` +
+              `   📊 Сообщений: ${val.count || 1} | Был: ${timeAgo} назад\n` +
+              `   ⚡ Последнее: <i>"${(val.last_action || '').slice(0, 45)}..."</i>\n` +
+              `   ✉️ Написать: <code>/send ${id} Здравствуйте!</code>\n\n`;
           }
         }
 
-        const statsMsg = `📊 <b>CRM-АНАЛИТИКА @radeevich_bot</b>\n\n` +
-          `👥 <b>Всего уникальных лидов:</b> ${Math.max(0, total - 1)}\n\n` +
-          (listText || 'Пока нет внешних лидов, база готова к сбору.');
+        const totalCount = Math.max(0, i - 1);
+        const statsMsg = `📊 <b>CRM-БАЗА ПОДПИСЧИКОВ @radeevich_bot</b>\n\n` +
+          `👥 <b>Всего активных клиентов в базе:</b> ${totalCount}\n\n` +
+          (listText || 'Пока нет внешних лидов, база готова к сбору.\n\n') +
+          `💡 <i>Чтобы написать человеку, нажмите на команду <code>/send ID Текст</code> выше.\n` +
+          `Чтобы разослать всем: <code>/broadcast Текст сообщения</code></i>`;
 
         await sendSafeMessage(chatId, statsMsg);
+        return res.status(200).json({ ok: true });
+      }
+
+      // Массовая рассылка всем подписчикам
+      if (isYuri && text.startsWith('/broadcast')) {
+        const bText = text.replace(/^\/broadcast\s*/, '').trim();
+        if (!bText) {
+          await sendSafeMessage(chatId, 'ℹ️ <b>Укажите текст рассылки:</b>\n\n<code>/broadcast Здравствуйте! Мы обновили тарифы и добавили 30 дней официальной гарантии.</code>');
+          return res.status(200).json({ ok: true });
+        }
+
+        await sendSafeMessage(chatId, '⏳ <b>Начинаю массовую рассылку подписчикам...</b>');
+        await loadCrmData();
+
+        let sent = 0;
+        let blocked = 0;
+        let errors = 0;
+
+        for (const [uid, userVal] of memoryCache.entries()) {
+          if (String(uid) === String(ADMIN_CHAT_ID) || uid === 'test' || !/^\d+$/.test(uid)) {
+            continue;
+          }
+
+          try {
+            const res = await callTg('sendMessage', {
+              chat_id: uid,
+              text: bText,
+              parse_mode: 'HTML',
+            });
+
+            if (res && res.ok) {
+              sent++;
+            } else if (res && res.error_code === 403) {
+              blocked++;
+            } else {
+              const fRes = await callTg('sendMessage', {
+                chat_id: uid,
+                text: bText.replace(/<[^>]*>/g, ''),
+              });
+              if (fRes && fRes.ok) sent++;
+              else errors++;
+            }
+
+            await new Promise(r => setTimeout(r, 50));
+          } catch (e) {
+            errors++;
+          }
+        }
+
+        const report = `📢 <b>ОТЧЁТ О РАССЫЛКЕ:</b>\n\n` +
+          `✅ <b>Успешно доставлено:</b> ${sent}\n` +
+          `🚫 <b>Заблокировали бота:</b> ${blocked}\n` +
+          `⚠️ <b>Ошибок:</b> ${errors}\n` +
+          `👥 <b>Всего обработано:</b> ${sent + blocked + errors}`;
+
+        await sendSafeMessage(chatId, report);
+        return res.status(200).json({ ok: true });
+      }
+
+      // Индивидуальная отправка конкретному пользователю
+      if (isYuri && text.startsWith('/send')) {
+        const parts = text.replace(/^\/send\s*/, '').trim().split(/\s+/);
+        const targetId = parts[0];
+        const userMsg = parts.slice(1).join(' ').trim();
+
+        if (!targetId || !/^\d+$/.test(targetId) || !userMsg) {
+          await sendSafeMessage(chatId, 'ℹ️ <b>Формат команды:</b>\n<code>/send [ID_пользователя] [текст]</code>\n\n<i>Пример:</i>\n<code>/send 467162427 Здравствуйте! Готов показать тестовый стенд по вашему проекту.</code>');
+          return res.status(200).json({ ok: true });
+        }
+
+        await sendSafeMessage(chatId, `⏳ <b>Отправляю сообщение пользователю <code>${targetId}</code>...</b>`);
+
+        const sendRes = await callTg('sendMessage', {
+          chat_id: targetId,
+          text: userMsg,
+          parse_mode: 'HTML',
+        });
+
+        if (sendRes && sendRes.ok) {
+          await sendSafeMessage(chatId, `✅ <b>Сообщение успешно доставлено пользователю <code>${targetId}</code>!</b>\n\n<i>Текст:</i>\n${userMsg}`);
+        } else if (sendRes && sendRes.error_code === 403) {
+          await sendSafeMessage(chatId, `🚫 <b>Пользователь <code>${targetId}</code> заблокировал бота.</b>`);
+        } else {
+          const rawRes = await callTg('sendMessage', {
+            chat_id: targetId,
+            text: userMsg.replace(/<[^>]*>/g, ''),
+          });
+          if (rawRes && rawRes.ok) {
+            await sendSafeMessage(chatId, `✅ <b>Сообщение доставлено пользователю <code>${targetId}</code> (в виде обычного текста)!</b>`);
+          } else {
+            await sendSafeMessage(chatId, `⚠️ <b>Ошибка отправки:</b> ${sendRes?.description || 'Неизвестная ошибка'}`);
+          }
+        }
         return res.status(200).json({ ok: true });
       }
 
