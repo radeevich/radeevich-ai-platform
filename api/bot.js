@@ -1344,10 +1344,11 @@ export default async function handler(req, res) {
         const query = text.replace(/^\/post\s*/, '').trim();
         await sendSafeMessage(chatId, '⏳ <b>AI CMO подбирает визуал и пишет виральный пост...</b>');
         
+        const isDurov = /дуров|лент|новост|blockchain|канал|2026/i.test(query);
         const isTma = /mini\s*app|tma|магазин|приложени|сайт|экран|мобильн/i.test(query);
-        const photoUrl = isTma 
-          ? `${WEBAPP_URL}tenchat_mockup.png` 
-          : `${WEBAPP_URL}tenchat_infographic.png`;
+        const photoUrl = isDurov
+          ? `${WEBAPP_URL}tenchat-newsfeed-durov.jpg`
+          : (isTma ? `${WEBAPP_URL}tenchat_mockup.png` : `${WEBAPP_URL}tenchat_infographic.png`);
 
         try {
           await callTg('sendPhoto', {
