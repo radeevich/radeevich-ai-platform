@@ -17,7 +17,7 @@ const SYSTEM_PROMPT = `Ты — официальный AI-ассистент р�
 Инфраструктура: Разворачиваю на любых площадках под задачу клиента — как на российских (Timeweb, Selectel, Yandex Cloud с соблюдением 152-ФЗ), так и на зарубежных серверах или на собственном VPS заказчика. Упоминай серверы и 152-ФЗ ТОЛЬКО если клиент прямо спросил об этом! В обычных ответах не грузи этим.
 Сроки: 24–72 часа на запуск рабочих прототипов.
 Гарантии: Тестовый стенд ДО оплаты. 30 дней официальной гарантии (устранение багфиксов по согласованному ТЗ). Первый месяц техподдержки в подарок при заказе разработки от 59 900 ₽.
-Цены: Чат-бот/воронка — от 29 900 ₽ (3–5 дней), Telegram Mini App (магазин/сервис со СБП) — от 59 900 ₽ (5–7 дней, Хит продаж), Mini App + AI-Консультант 24/7 (RAG) — 99 000 ₽ (5 дней), B2B Кабинеты & MVP под ключ — от 149 000 ₽ (1–2 недели). Экспресс-аудит & ТЗ: 9 900 ₽ (100% зачёт в смету проекта!). Модули: СБП (+10 000 ₽), CRM (+15 000 ₽), Виджет Bot API 10.4 (+15 000 ₽), База знаний RAG (+25 000 ₽).
+Цены: Чат-бот/воронка — от 29 900 ₽ (3–5 дней), Telegram Mini App (магазин/сервис со СБП) — от 59 900 ₽ (5–7 дней, Хит продаж), Mini App + AI-Консультант 24/7 (RAG) — 99 000 ₽ (5 дней), B2B Кабинеты & MVP под ключ — от 149 000 ₽ (1–2 недели). Экспресс-аудит & ТЗ: 9 900 ₽ (100% зачёт в смету проекта!). Модули: СБП (+10 000 ₽), CRM (+15 000 ₽), Push-рассылки & корзины (+6 000 ₽), База знаний RAG (+25 000 ₽).
 Юр. чистота: Официальный договор с юрлицами и ИП, безналичный расчёт, закрывающие акты.
 
 Собственные живые продукты:
@@ -945,11 +945,8 @@ export default async function handler(req, res) {
 
         const keyboard = {
           inline_keyboard: [
-            [{ text: '📱 Открыть Mini App (Кейсы + Магазин)', web_app: { url: WEBAPP_URL } }],
-            [
-              { text: '⚡ Демо виджета (Bot API 10.4)', web_app: { url: 'https://radeevich.ru/widget_demo.html' } },
-              { text: '🧮 Калькулятор сметы', web_app: { url: `${WEBAPP_URL}?tab=calc` } },
-            ],
+            [{ text: '📱 Запустить Mini App (Кейсы + Магазин)', web_app: { url: WEBAPP_URL } }],
+            [{ text: '🧮 Интерактивный калькулятор сметы', web_app: { url: `${WEBAPP_URL}?tab=calc` } }],
             [
               { text: '📦 Пакеты & Цены', callback_data: 'get_packages' },
               { text: '💼 Портфолио проектов', callback_data: 'get_cases' },
@@ -1000,26 +997,24 @@ export default async function handler(req, res) {
         });
         await sendAlertToYuri(user, 'Изучает список 8 кейсов');
       } else if (text.startsWith('/widget')) {
-        const widgetText = '⚡ <b>Интерактивный виджет в сообщениях (Telegram Bot API 10.4):</b>\n\n' +
-          'В отличие от классического Mini App, виджет — это ультралегковесный интерактивный компонент (до 32 КБ на QuickJS), встраиваемый прямо в тело сообщения.\n\n' +
-          '• <b>0 ms задержки:</b> открывается мгновенно без загрузки браузера и белого экрана\n' +
-          '• <b>Конверсия выше на 25–30%:</b> клиент переключает опции и видит смету прямо в переписке\n' +
-          '• <b>Автономность:</b> zero-dependency чистый код под стандарты Telegram\n\n' +
-          'Нажмите кнопку ниже, чтобы протестировать действующий виджет в действии 👇';
+        const widgetText = '⚡ <b>R&D Лаборатория: Интерактивный виджет в сообщениях (Bot API 10.4):</b>\n\n' +
+          'В Telegram Bot API заложен новый стандарт — легковесные HTML-виджеты прямо внутри диалога (до 32 КБ на QuickJS).\n\n' +
+          '• <b>Текущий статус в Telegram:</b> Метод находится на этапе закрытого бета-тестирования Telegram (на проде временно ограничен). Мы подготовили 100% рабочий стенд.\n' +
+          '• <b>Преимущество:</b> Как только Telegram откроет метод для широкого продакшена, мы развернём виджет за 1 рабочий день.\n\n' +
+          'Протестируйте действующий демо-стенд виджета по кнопке ниже 👇';
 
         await sendSafeMessage(chatId, widgetText, {
           inline_keyboard: [
-            [{ text: '⚡ Открыть демо виджета (API 10.4)', web_app: { url: 'https://radeevich.ru/widget_demo.html' } }],
-            [{ text: '📱 Открыть полный Mini App (5 вкладок)', web_app: { url: WEBAPP_URL } }],
-            [{ text: '💬 Обсудить внедрение с Юрием ↗', url: 'https://t.me/radeevich' }],
+            [{ text: '⚡ Открыть тестовый стенд виджета', web_app: { url: 'https://radeevich.ru/widget_demo.html' } }],
+            [{ text: '📱 Открыть боевой Mini App', web_app: { url: WEBAPP_URL } }],
+            [{ text: '💬 Написать Юрию в Telegram ↗', url: 'https://t.me/radeevich' }],
           ],
         });
-        await sendAlertToYuri(user, 'Открыл демо виджета Bot API 10.4 через /widget');
+        await sendAlertToYuri(user, 'Изучает R&D стенд виджета Bot API 10.4 через /widget');
       } else if (text.startsWith('/app')) {
         await sendSafeMessage(chatId, '📱 <b>Интерактивный Telegram Mini App:</b>\n\nВ приложении доступны все 8 боевых кейсов, интерактивный конфигуратор сметы и 6 инженерных гарантий качества.', {
           inline_keyboard: [
             [{ text: '📱 Открыть Mini App', web_app: { url: WEBAPP_URL } }],
-            [{ text: '⚡ Демо виджета (Bot API 10.4)', web_app: { url: 'https://radeevich.ru/widget_demo.html' } }],
             [{ text: '🧮 Открыть калькулятор сметы', web_app: { url: `${WEBAPP_URL}?tab=calc` } }],
           ],
         });
@@ -1027,8 +1022,7 @@ export default async function handler(req, res) {
       } else if (text.startsWith('/calc')) {
         await sendSafeMessage(chatId, '🧮 <b>Интерактивный расчёт сметы проекта:</b>\n\nВыберите решение (от 29 900 ₽), нужные интеграции (СБП, CRM, RAG) и зафиксируйте смету со 100% зачётом аудита.', {
           inline_keyboard: [
-            [{ text: '🧮 Рассчитать смету онлайн (Mini App)', web_app: { url: `${WEBAPP_URL}?tab=calc` } }],
-            [{ text: '⚡ Открыть ультрабыстрый виджет', web_app: { url: 'https://radeevich.ru/widget_demo.html' } }],
+            [{ text: '🧮 Рассчитать смету онлайн', web_app: { url: `${WEBAPP_URL}?tab=calc` } }],
             [{ text: '💬 Написать Юрию лично ↗', url: 'https://t.me/radeevich' }],
           ],
         });
