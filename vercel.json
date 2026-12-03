@@ -21,6 +21,17 @@
       "has": [
         {
           "type": "host",
+          "value": "verceltma.vercel.app"
+        }
+      ],
+      "destination": "https://radeevich.ru",
+      "permanent": false
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
           "value": "radeevich.ru"
         }
       ],

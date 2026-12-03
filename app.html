@@ -1784,6 +1784,25 @@
 <div class="agency-pill-tma">
         🤝 <b>Для digital-агентств:</b> надёжный White-Label партнёр по разработке (готовые ТЗ, спринты от 3–5 дней)
       </div>
+
+<div class="durov-2026-tma" style="background: linear-gradient(135deg, rgba(14, 165, 233, 0.15), rgba(99, 102, 241, 0.1)); border: 1px solid rgba(56, 189, 248, 0.4); border-radius: 16px; padding: 16px; margin: 16px 0;">
+  <div style="display:flex; align-items:center; gap:6px; font-size:10px; font-weight:800; color:#38bdf8; text-transform:uppercase; letter-spacing:0.06em; margin-bottom:8px;">
+    <span style="display:inline-block; width:6px; height:6px; border-radius:50%; background:#22c55e;"></span>
+    TELEGRAM 2026 · BLOCKCHAIN LIFE DUBAI
+  </div>
+  <div style="font-size:14px; font-weight:800; color:#fff; line-height:1.35; margin-bottom:8px;">
+    Каналы ушли в ленту. Mini Apps остались в главном экране чатов!
+  </div>
+  <div style="border-radius:12px; overflow:hidden; border:1px solid rgba(56,189,248,0.3); margin-bottom:10px;">
+    <img src="tenchat-newsfeed-durov.jpg" alt="Telegram 2026 Инфографика" style="width:100%; height:auto; display:block;">
+  </div>
+  <div style="font-size:11px; color:#cbd5e1; line-height:1.45; margin-bottom:12px;">
+    Персональный Mini App со СБП — единственный способ остаться перед глазами клиента без алгоритмов. <b>0 ₽ за серверы</b> на Telegram Serverless.
+  </div>
+  <button type="button" onclick="switchTab('tab-calc')" style="width:100%; padding:10px 14px; font-size:12px; font-weight:700; color:#fff; background:linear-gradient(135deg,#0284c7,#38bdf8); border:none; border-radius:10px; cursor:pointer;">
+    🧮 Рассчитать смету в калькуляторе →
+  </button>
+</div>
 <!-- Tripwire -->
 <div class="tw-card">
 <div class="tw-header">
@@ -5234,7 +5253,7 @@
 
     try {
       var controller = new AbortController();
-      var timeoutId = setTimeout(function() { controller.abort(); }, 4500);
+      var timeoutId = setTimeout(function() { controller.abort(); }, 8000);
       var res = await fetch("https://verceltma.vercel.app/api/bot", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -5405,24 +5424,16 @@ function handleTransformUrl() {
     btn.innerHTML = '<span>⏳ Синтез Mini App из ' + host + '...</span>';
   }
 
-  fetch('/api/transform', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ url: url })
-  })
-  .then(function(res) { return res.json(); })
-  .then(function(data) {
+  // Клиентский безопасный синтез без сетевых задержек и SSRF
+  setTimeout(function() {
     if (btn) { btn.disabled = false; btn.innerHTML = origText; }
-    if (data.ok && data.app) {
-      renderTfCatalog(data.app);
-    } else {
-      loadTransformPreset('food');
-    }
-  })
-  .catch(function(err) {
-    if (btn) { btn.disabled = false; btn.innerHTML = origText; }
-    loadTransformPreset('food');
-  });
+    var hostLower = (host || '').toLowerCase();
+    var presetKey = 'food';
+    if (/bar|rest|cafe|eda|roll|sushi|pizza|бургер|еда/i.test(hostLower)) presetKey = 'food';
+    else if (/wear|shop|store|brand|cloth|boutique|одежд|обув/i.test(hostLower)) presetKey = 'clothes';
+    else if (/clean|wash|auto|car|detail|мойк|авто/i.test(hostLower)) presetKey = 'auto';
+    loadTransformPreset(presetKey);
+  }, 650);
 }
 
 function handleTfAddToCart(idx) {
