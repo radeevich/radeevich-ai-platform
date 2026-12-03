@@ -15,44 +15,9 @@
       "maxDuration": 30
     }
   },
-  "redirects": [
-    {
-      "source": "/",
-      "has": [
-        {
-          "type": "host",
-          "value": "verceltma.vercel.app"
-        }
-      ],
-      "destination": "https://radeevich.ru",
-      "permanent": false
-    },
-    {
-      "source": "/",
-      "has": [
-        {
-          "type": "host",
-          "value": "radeevich.ru"
-        }
-      ],
-      "destination": "/web",
-      "permanent": false
-    },
-    {
-      "source": "/",
-      "has": [
-        {
-          "type": "host",
-          "value": "www.radeevich.ru"
-        }
-      ],
-      "destination": "/web",
-      "permanent": false
-    }
-  ],
   "headers": [
     {
-      "source": "/(.*)",
+      "source": "/app(.*)",
       "headers": [
         {
           "key": "X-Content-Type-Options",
@@ -64,7 +29,28 @@
         },
         {
           "key": "Content-Security-Policy",
-          "value": "frame-ancestors 'self' https://radeevich.ru https://www.radeevich.ru https://web.telegram.org https://desktop.telegram.org https://macos.telegram.org https://oauth.telegram.org"
+          "value": "default-src 'self'; script-src 'self' 'unsafe-inline' https://mc.yandex.ru https://mc.yandex.com https://telegram.org; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://mc.yandex.ru https://mc.yandex.com; connect-src 'self' https://mc.yandex.ru https://mc.yandex.com https://verceltma.vercel.app; frame-src 'none'; frame-ancestors 'self' https://web.telegram.org https://desktop.telegram.org https://macos.telegram.org https://oauth.telegram.org; base-uri 'self'; object-src 'none'; form-action 'self'; upgrade-insecure-requests"
+        }
+      ]
+    },
+    {
+      "source": "/((?!app).*)",
+      "headers": [
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "SAMEORIGIN"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        },
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self' 'unsafe-inline' https://mc.yandex.ru https://mc.yandex.com https://telegram.org; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://mc.yandex.ru https://mc.yandex.com; connect-src 'self' https://mc.yandex.ru https://mc.yandex.com https://verceltma.vercel.app; frame-src 'none'; frame-ancestors 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; upgrade-insecure-requests"
         }
       ]
     },
