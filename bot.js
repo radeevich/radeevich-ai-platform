@@ -512,6 +512,7 @@ export default async function handler(req, res) {
   if (req.method === 'GET') {
     return res.status(200).json({
       status: 'active',
+      version: '3.0.0-widgets',
       bot: '@radeevich_bot',
       owner: '@radeevich',
       engine: 'Groq LLM 120B (Active) + CRM',
