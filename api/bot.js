@@ -49,7 +49,7 @@ const SYSTEM_PROMPT = `Ты — официальный AI-ассистент р�
 
 // Локальный кэш CRM в памяти Node.js
 const memoryCache = new Map();
-let isLoadedFromCloud = false;
+let lastCloudFetch = 0;
 
 function formatDuration(ms) {
   const mins = Math.floor(ms / (1000 * 60));
@@ -62,41 +62,78 @@ function formatDuration(ms) {
   return `${days} дн ${remHours} ч`;
 }
 
-async function loadCrmData() {
-  if (isLoadedFromCloud && memoryCache.size > 0) return;
+async function loadCrmData(force = false) {
+  const now = Date.now();
+  if (!force && memoryCache.size > 0 && (now - lastCloudFetch < 30000)) return;
   try {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 1200);
+    const timeout = setTimeout(() => controller.abort(), 2000);
     const res = await fetch(CRM_STORE_URL, { signal: controller.signal });
     clearTimeout(timeout);
     if (res.ok) {
       const data = await res.json();
       const users = data?.data?.users || {};
       for (const [id, val] of Object.entries(users)) {
-        memoryCache.set(String(id), val);
+        if (id === '987654321' || id === '1234567' || id === 'test') continue;
+        if (memoryCache.has(id)) {
+          const local = memoryCache.get(id);
+          if ((local.last_seen || 0) <= (val.last_seen || 0)) {
+            memoryCache.set(String(id), val);
+          }
+        } else {
+          memoryCache.set(String(id), val);
+        }
       }
-      isLoadedFromCloud = true;
+      lastCloudFetch = now;
     }
   } catch (err) {}
 }
 
-function saveCrmDataAsync() {
+async function saveCrmDataAsync() {
   try {
-    const obj = {};
+    // 1. Подтягиваем актуальную базу из облака для слияния без потерь
+    let remoteUsers = {};
+    try {
+      const res = await fetch(CRM_STORE_URL);
+      if (res.ok) {
+        const d = await res.json();
+        remoteUsers = d?.data?.users || {};
+      }
+    } catch (e) {}
+
+    // 2. Сливаем данные: объединяем внешние записи с локальными изменениями
+    const merged = { ...remoteUsers };
+    delete merged['987654321'];
+    delete merged['1234567'];
+    delete merged['test'];
+
     for (const [id, val] of memoryCache.entries()) {
-      obj[id] = val;
+      if (id === '987654321' || id === '1234567' || id === 'test') continue;
+      if (!merged[id] || (val.last_seen || 0) >= (merged[id].last_seen || 0)) {
+        merged[id] = val;
+      }
     }
-    fetch(CRM_STORE_URL, {
+
+    // 3. Обновляем локальный кэш
+    for (const [id, val] of Object.entries(merged)) {
+      memoryCache.set(String(id), val);
+    }
+
+    // 4. Сохраняем объединённый результат в облако
+    await fetch(CRM_STORE_URL, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: 'radeevich_crm', data: { users: obj } }),
-    }).catch(() => {});
+      body: JSON.stringify({ name: 'radeevich_crm', data: { users: merged } }),
+    });
   } catch (e) {}
 }
 
 async function trackUser(user, actionText) {
-  await loadCrmData();
   const uid = String(user.id);
+  if (uid === '987654321' || uid === '1234567' || uid === 'test') {
+    return { statusType: 'TEST', badgeTitle: '🧪 ТЕСТ', statsInfo: '' };
+  }
+  await loadCrmData();
   const now = Date.now();
   const uName = user.username ? `@${user.username}` : 'без юзернейма';
   const fName = user.first_name || 'Клиент';
@@ -974,12 +1011,12 @@ export default async function handler(req, res) {
 
       // Команда /stats /users /crm для Юрия
       if (isYuri && (text === '/stats' || text === '/crm' || text === '/leads' || text === '/users')) {
-        await loadCrmData();
+        await loadCrmData(true);
         let listText = '';
         let i = 1;
 
         for (const [id, val] of memoryCache.entries()) {
-          if (String(id) !== '7175213206' && String(id) !== '6577104926' && id !== 'test' && /^\d+$/.test(id)) {
+          if (String(id) !== '7175213206' && String(id) !== '6577104926' && id !== 'test' && id !== '987654321' && id !== '1234567' && /^\d+$/.test(id)) {
             const timeAgo = formatDuration(Date.now() - (val.last_seen || Date.now()));
             listText += `<b>${i++}. ${val.first_name || 'Лид'}</b> (${val.username || id})\n` +
               `   🆔 ID: <code>${id}</code>\n` +
@@ -1009,14 +1046,14 @@ export default async function handler(req, res) {
         }
 
         await sendSafeMessage(chatId, '⏳ <b>Начинаю массовую рассылку подписчикам...</b>');
-        await loadCrmData();
+        await loadCrmData(true);
 
         let sent = 0;
         let blocked = 0;
         let errors = 0;
 
         for (const [uid, userVal] of memoryCache.entries()) {
-          if (String(uid) === '7175213206' || String(uid) === '6577104926' || uid === 'test' || !/^\d+$/.test(uid)) {
+          if (String(uid) === '7175213206' || String(uid) === '6577104926' || uid === 'test' || uid === '987654321' || uid === '1234567' || !/^\d+$/.test(uid)) {
             continue;
           }
 
