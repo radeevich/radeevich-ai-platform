@@ -1674,6 +1674,61 @@ export default async function handler(req, res) {
         return res.status(200).json({ ok: true });
       }
 
+      if (text.startsWith('/start calc_')) {
+        const sum = text.replace(/^\/start\s*calc_/, '').trim();
+        const formattedSum = (!isNaN(sum) && Number(sum) > 0)
+          ? Number(sum).toLocaleString('ru-RU') + ' ₽'
+          : sum;
+        const estimateText = `🎯 <b>Ваша смета зафиксирована: ${formattedSum}!</b>\n\n` +
+          `Спасибо за расчёт в калькуляторе. В проект на чистом коде входит:\n` +
+          `• <b>0 ₽ абонентки навсегда</b> (чистый стек React + FastAPI)\n` +
+          `• <b>Тестовый стенд за 48ч ДО оплаты</b> (вы видите результат до перевода денег)\n` +
+          `• <b>30 дней официальной гарантии</b> + 1-й месяц техподдержки\n` +
+          `• <b>100% зачёт аудита:</b> если начнём с аудита за 9 900 ₽, он полностью вычитается из сметы!\n\n` +
+          `Опишите ваш проект прямо сюда в чат или обсудите детали напрямую с Юрием 👇`;
+
+        const kb = {
+          inline_keyboard: [
+            [{ text: '💬 Обсудить смету лично с Юрием ↗', url: `https://t.me/radeevich?text=Здравствуйте,%20Юрий!%20Рассчитал%20смету%20в%20боте%20на%20${sum}%20рублей.%20Хочу%20обсудить%20тестовый%20стенд.` }],
+            [{ text: '🛡️ Заказать Экспресс-Аудит за 9 900 ₽', callback_data: 'tripwire_info' }],
+            [{ text: '◀️ В главное меню', callback_data: 'back_to_menu' }]
+          ]
+        };
+
+        await sendSafeMessage(chatId, estimateText, kb);
+        await sendAlertToYuri(user, `🎯 РАССЧИТАЛ СМЕТУ В КАЛЬКУЛЯТОРЕ: ${formattedSum}`, 'calc');
+        return res.status(200).json({ ok: true });
+      }
+
+      if (text.startsWith('/start durov') || text.startsWith('/start tg2026')) {
+        const durovText = `⚡ <b>АДАПТАЦИЯ БИЗНЕСА ПОД ОБНОВЛЕНИЯ TELEGRAM 2026</b>\n\n` +
+          `Павел Дуров вынес каналы в новостную ленту (Blockchain Life Dubai). Органические охваты падают — Mini Apps стали <b>единственным способом остаться на главном экране переписок клиента без алгоритмов</b>.\n\n` +
+          `🔥 <b>Архитектура решений Юрия Радеевича:</b>\n` +
+          `• <b>Telegram Serverless:</b> 0 ₽ за аренду сторонних серверов\n` +
+          `• <b>СБП в 2 клика:</b> конверсия выше в 2–3 раза, чем у ботов со списками\n` +
+          `• <b>Автоперевод:</b> работа на 100+ языках для клиентов по всему миру\n` +
+          `• <b>Тестовый стенд за 48ч ДО оплаты</b> + 30 дней гарантии.\n\n` +
+          `Выберите вашу сферу бизнеса или рассчитайте смету прямо сейчас 👇`;
+
+        const kb = {
+          inline_keyboard: [
+            [{ text: '🧮 Онлайн-калькулятор сметы (Mini App)', web_app: { url: `${WEBAPP_URL}?tab=calc` } }],
+            [
+              { text: '🛒 Магазин со СБП', callback_data: 'niche_ecom' },
+              { text: '💆 Онлайн-запись', callback_data: 'niche_services' },
+            ],
+            [
+              { text: '🛡️ Экспресс-Аудит за 9 900 ₽ (100% зачёт)', callback_data: 'tripwire_info' },
+              { text: '💬 Связаться с Юрием ↗', url: 'https://t.me/radeevich' },
+            ]
+          ]
+        };
+
+        await sendSafeMessage(chatId, durovText, kb);
+        await sendAlertToYuri(user, 'Перешёл по ссылке Telegram 2026 (Дуров)', 'durov');
+        return res.status(200).json({ ok: true });
+      }
+
       if (text.startsWith('/start')) {
         const firstName = user.first_name || 'Гость';
         const startText = `👋 <b>Здравствуйте, ${firstName}!</b>\n\n` +
