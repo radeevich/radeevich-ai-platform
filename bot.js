@@ -5,7 +5,7 @@ const BOT_TOKEN = process.env.BOT_TOKEN || 'YOUR_TELEGRAM_BOT_TOKEN';
 const ADMIN_CHAT_ID = process.env.ADMIN_CHAT_ID || 'YOUR_ADMIN_CHAT_ID';
 const GROQ_API_KEY = process.env.GROQ_API_KEY || 'YOUR_GROQ_API_KEY';
 
-const WEBAPP_URL = 'https://radeevich.ru/app';
+const WEBAPP_URL = 'https://radeevich.ru/app/';
 
 const TELEGRAM_API = `https://api.telegram.org/bot${BOT_TOKEN}`;
 const CRM_STORE_URL = 'https://api.restful-api.dev/objects/ff808181a09d98f701a1f251b16a4b87';
@@ -17,7 +17,7 @@ const SYSTEM_PROMPT = `Ты — официальный AI-ассистент р�
 Инфраструктура: Разворачиваю на любых площадках под задачу клиента — как на российских (Timeweb, Selectel, Yandex Cloud с соблюдением 152-ФЗ), так и на зарубежных серверах или на собственном VPS заказчика. Упоминай серверы и 152-ФЗ ТОЛЬКО если клиент прямо спросил об этом! В обычных ответах не грузи этим.
 Сроки: 24–72 часа на запуск рабочих прототипов.
 Гарантии: Тестовый стенд ДО оплаты. 30 дней официальной гарантии (устранение багфиксов по согласованному ТЗ). Первый месяц техподдержки в подарок при заказе разработки от 59 900 ₽.
-Цены: квизы от 19 900 ₽, чат-боты от 29 900 ₽, AI-радары от 39 900 ₽, AI-консультанты от 44 900 ₽, Mini Apps от 59 900 ₽, B2B MVP от 89 000 ₽. Экспресс-аудит & ТЗ: 9 900 ₽.
+Цены: Чат-бот/воронка — от 29 900 ₽ (3–5 дней), Telegram Mini App (магазин/сервис со СБП) — от 59 900 ₽ (5–7 дней, Хит продаж), Mini App + AI-Консультант 24/7 (RAG) — 99 000 ₽ (5 дней), B2B Кабинеты & MVP под ключ — от 149 000 ₽ (1–2 недели). Экспресс-аудит & ТЗ: 9 900 ₽ (100% зачёт в смету проекта!). Модули: СБП (+10 000 ₽), CRM (+15 000 ₽), Виджет Bot API 10.4 (+15 000 ₽), База знаний RAG (+25 000 ₽).
 Юр. чистота: Официальный договор с юрлицами и ИП, безналичный расчёт, закрывающие акты.
 
 Собственные живые продукты:
@@ -893,8 +893,8 @@ export default async function handler(req, res) {
         
         const isTma = /mini\s*app|tma|магазин|приложени|сайт|экран|мобильн/i.test(query);
         const photoUrl = isTma 
-          ? `${WEBAPP_URL}/tenchat_mockup.png` 
-          : `${WEBAPP_URL}/tenchat_infographic.png`;
+          ? `${WEBAPP_URL}tenchat_mockup.png` 
+          : `${WEBAPP_URL}tenchat_infographic.png`;
 
         try {
           await callTg('sendPhoto', {
