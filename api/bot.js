@@ -186,7 +186,13 @@ async function trackUser(user, actionText, explicitStage = null) {
     record.last_action = actionText;
     record.username = uName;
     record.first_name = fName;
-    if (detectedStage) {
+
+    // Если клиент сам пишет вопросы или присылает файлы — помечаем, что он в диалоге,
+    // и блокируем автоматический холодный дожим, чтобы исключить спам
+    if (/задал вопрос|прислал|диалог|сообщение/i.test(actionText)) {
+      record.followup_sent = true;
+      record.in_active_dialog = true;
+    } else if (detectedStage && detectedStage !== 'start') {
       record.funnel_stage = detectedStage;
       record.funnel_entered_at = now;
       record.followup_sent = false;
