@@ -1,6 +1,12 @@
 {
   "version": 2,
   "cleanUrls": true,
+  "crons": [
+    {
+      "path": "/api/bot?cron=followup",
+      "schedule": "0 * * * *"
+    }
+  ],
   "functions": {
     "api/radar.js": {
       "maxDuration": 60

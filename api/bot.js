@@ -141,7 +141,7 @@ async function saveCrmDataAsync() {
   } catch (e) {}
 }
 
-async function trackUser(user, actionText) {
+async function trackUser(user, actionText, explicitStage = null) {
   const uid = String(user.id);
   if (uid === '987654321' || uid === '1234567' || uid === 'test') {
     return { statusType: 'TEST', badgeTitle: '🧪 ТЕСТ', statsInfo: '' };
@@ -154,6 +154,17 @@ async function trackUser(user, actionText) {
   let statusType = 'NEW';
   let badgeTitle = '🟢 <b>НОВЫЙ ЛИД В БОТЕ (Первый визит!)</b>';
   let statsInfo = '🌟 <b>Статус:</b> Первый контакт в истории бота';
+
+  // Автоматическое определение этапа воронки
+  let detectedStage = explicitStage;
+  if (!detectedStage) {
+    if (/эком|e-com|магазин|доставк/i.test(actionText)) detectedStage = 'ecom';
+    else if (/услуг|запис|бронь|салон/i.test(actionText)) detectedStage = 'services';
+    else if (/ai|ии|ассистент|консультант/i.test(actionText)) detectedStage = 'ai';
+    else if (/b2b|mvp|кабинет|портал/i.test(actionText)) detectedStage = 'b2b';
+    else if (/аудит|тз|экспресс|9\s*900/i.test(actionText)) detectedStage = 'tripwire';
+    else if (/start/i.test(actionText)) detectedStage = 'start';
+  }
 
   if (memoryCache.has(uid)) {
     const record = memoryCache.get(uid);
@@ -175,6 +186,11 @@ async function trackUser(user, actionText) {
     record.last_action = actionText;
     record.username = uName;
     record.first_name = fName;
+    if (detectedStage) {
+      record.funnel_stage = detectedStage;
+      record.funnel_entered_at = now;
+      record.followup_sent = false;
+    }
     memoryCache.set(uid, record);
   } else {
     memoryCache.set(uid, {
@@ -184,6 +200,9 @@ async function trackUser(user, actionText) {
       last_action: actionText,
       username: uName,
       first_name: fName,
+      funnel_stage: detectedStage || 'start',
+      funnel_entered_at: now,
+      followup_sent: false,
     });
   }
 
@@ -225,7 +244,7 @@ async function sendSafeMessage(chatId, text, replyMarkup) {
   return res;
 }
 
-async function sendAlertToYuri(user, actionText) {
+async function sendAlertToYuri(user, actionText, explicitStage = null) {
   if (!ADMIN_CHAT_ID) return;
   const uid = user.id;
   const isYuri = String(uid) === String(ADMIN_CHAT_ID) || (user.username && user.username.toLowerCase() === 'radeevich') || String(uid) === '7175213206';
@@ -242,7 +261,7 @@ async function sendAlertToYuri(user, actionText) {
     return;
   }
 
-  const { badgeTitle, statsInfo } = await trackUser(user, actionText);
+  const { badgeTitle, statsInfo } = await trackUser(user, actionText, explicitStage);
   const uName = user.username ? `@${user.username}` : 'без юзернейма';
   const fName = user.first_name || 'Клиент';
 
@@ -252,7 +271,8 @@ async function sendAlertToYuri(user, actionText) {
     `${statsInfo}\n` +
     `⚡ <b>Действие:</b> ${actionText}\n\n` +
     `👉 <a href="tg://user?id=${uid}">Открыть диалог с клиентом</a>\n` +
-    `✉️ <b>Быстрый ответ:</b> <code>/send ${uid} Здравствуйте, ${fName}!</code>`;
+    `✉️ <b>Быстрый ответ:</b> <code>/send ${uid} Здравствуйте, ${fName}!</code>\n` +
+    `⚡ <b>Дожать ботом:</b> <code>/nudge ${uid}</code>`;
 
   await callTg('sendMessage', {
     chat_id: ADMIN_CHAT_ID,
@@ -260,6 +280,172 @@ async function sendAlertToYuri(user, actionText) {
     parse_mode: 'HTML',
     disable_web_page_preview: true,
   });
+}
+
+function getFollowupContent(funnelStage, firstName) {
+  const name = firstName || 'Клиент';
+  switch (funnelStage) {
+    case 'tripwire':
+      return {
+        text: `👋 <b>Здравствуйте, ${name}!</b>\n\n` +
+          `Юрий Радеевич попросил уточнить: чтобы не покупать «кота в мешке», прислать вам <b>пример готового ТЗ и архитектурной схемы</b> из реального проекта?\n\n` +
+          `Вы сможете оценить глубину проработки логики, User Flow и структуру базы данных до принятия решения об аудите.`,
+        keyboard: {
+          inline_keyboard: [
+            [{ text: '📄 Посмотреть пример ТЗ и схемы', callback_data: 'sample_tz' }],
+            [{ text: '🛡️ Заказать экспресс-аудит (9 900 ₽) ↗', url: 'https://t.me/radeevich?text=Здравствуйте,%20Юрий!%20Хочу%20заказать%20экспресс-аудит%20и%20ТЗ%20за%209%20900%20рублей.' }],
+            [{ text: '💬 Задать вопрос Юрию лично ↗', url: 'https://t.me/radeevich' }],
+          ]
+        }
+      };
+    case 'ecom':
+      return {
+        text: `👋 <b>Здравствуйте, ${name}!</b>\n\n` +
+          `Кстати, если у вас уже есть каталог товаров (на сайте, в 1С, МойСклад или в Excel-таблице) — можете скинуть ссылку или файл прямо сюда в чат.\n\n` +
+          `Юрий бесплатно оценит структуру базы и скорость синхронизации с Mini App и оплатой через СБП.`,
+        keyboard: {
+          inline_keyboard: [
+            [{ text: '🧮 Рассчитать смету магазина в Mini App', web_app: { url: `${WEBAPP_URL}?tab=calc` } }],
+            [{ text: '📱 Посмотреть демо магазина в TMA', web_app: { url: WEBAPP_URL } }],
+            [{ text: '💬 Обсудить магазин с Юрием ↗', url: 'https://t.me/radeevich?text=Здравствуйте,%20Юрий!%20Хочу%20обсудить%20интернет-магазин%20в%20Telegram.' }],
+          ]
+        }
+      };
+    case 'services':
+      return {
+        text: `👋 <b>Здравствуйте, ${name}!</b>\n\n` +
+          `Подскажите, используете ли вы сейчас CRM для записи (Yclients, DIKIDI, 1C или Google-таблицы)?\n\n` +
+          `Mini App подключается напрямую к вашей базе по API, поэтому вам не нужно переплачивать за сторонние виджеты и платформы. Напишите вашу систему прямо сюда!`,
+        keyboard: {
+          inline_keyboard: [
+            [{ text: '🧮 Рассчитать сервис онлайн-записи', web_app: { url: `${WEBAPP_URL}?tab=calc` } }],
+            [{ text: '💬 Обсудить задачу с Юрием ↗', url: 'https://t.me/radeevich?text=Здравствуйте,%20Юрий!%20Хочу%20обсудить%20сервис%20записи.' }],
+          ]
+        }
+      };
+    case 'ai':
+      return {
+        text: `👋 <b>Здравствуйте, ${name}!</b>\n\n` +
+          `Для предварительного расчёта AI-консультанта достаточно прислать ссылку на ваш сайт или FAQ/регламент для менеджеров прямо сюда в чат.\n\n` +
+          `Юрий оценит объём базы знаний (Deep RAG) и покажет, как нейросеть будет отвечать клиентам без галлюцинаций.`,
+        keyboard: {
+          inline_keyboard: [
+            [{ text: '🧮 Рассчитать смету с AI-модулем', web_app: { url: `${WEBAPP_URL}?tab=calc` } }],
+            [{ text: '💬 Внедрить AI в отдел продаж ↗', url: 'https://t.me/radeevich?text=Здравствуйте,%20Юрий!%20Хочу%20внедрить%20AI-консультанта.' }],
+          ]
+        }
+      };
+    case 'b2b':
+      return {
+        text: `👋 <b>Здравствуйте, ${name}!</b>\n\n` +
+          `Если у вас уже есть черновой набросок функционала или схема бизнес-процесса — пришлите прямо сюда.\n\n` +
+          `Юрий подготовит экспресс-оценку архитектуры на чистом коде (FastAPI + React) и покажет, что можно запустить в 1-й итерации за 1–2 недели.`,
+        keyboard: {
+          inline_keyboard: [
+            [{ text: '🛡️ Экспресс-Аудит за 9 900 ₽ (100% зачёт)', callback_data: 'tripwire_info' }],
+            [{ text: '💬 Обсудить архитектуру с Юрием ↗', url: 'https://t.me/radeevich?text=Здравствуйте,%20Юрий!%20Обсудим%20B2B%20MVP.' }],
+          ]
+        }
+      };
+    default:
+      return {
+        text: `👋 <b>Здравствуйте, ${name}!</b>\n\n` +
+          `Подскажите, какая задача сейчас в приоритете: запустить продажи/запись в Telegram через Mini App или внедрить умного AI-ассистента для обработки лидов?\n\n` +
+          `Напишите пару слов прямо в ответ — я сориентирую по срокам и бюджету!`,
+        keyboard: {
+          inline_keyboard: [
+            [{ text: '📱 Открыть витрину кейсов (Mini App)', web_app: { url: WEBAPP_URL } }],
+            [{ text: '🧮 Рассчитать смету проекта', web_app: { url: `${WEBAPP_URL}?tab=calc` } }],
+            [{ text: '💬 Написать лично Юрию ↗', url: 'https://t.me/radeevich' }],
+          ]
+        }
+      };
+  }
+}
+
+let lastOpportunisticCheck = 0;
+
+async function runFollowupEngine(targetUid = null) {
+  await loadCrmData(true);
+  const now = Date.now();
+  const results = { scanned: 0, sent: 0, skipped: 0, errors: 0 };
+  const targetIdStr = targetUid ? String(targetUid).trim() : null;
+
+  for (const [uid, userVal] of memoryCache.entries()) {
+    if (String(uid) === '7175213206' || String(uid) === '6577104926' || uid === 'test' || uid === '987654321' || uid === '1234567' || !/^\d+$/.test(uid)) {
+      continue;
+    }
+
+    if (targetIdStr && String(uid) !== targetIdStr) {
+      continue;
+    }
+
+    results.scanned++;
+
+    // Если вызов автоматический (без targetUid),
+    // то отправляем только тем, кто не активен от 10 минут до 48 часов, и кому ещё не отправляли
+    if (!targetIdStr) {
+      if (userVal.followup_sent) {
+        results.skipped++;
+        continue;
+      }
+      const diff = now - (userVal.last_seen || 0);
+      if (diff < 10 * 60 * 1000 || diff > 48 * 60 * 60 * 1000) {
+        results.skipped++;
+        continue;
+      }
+    }
+
+    // Формируем персональный дожим
+    const stage = userVal.funnel_stage || 'start';
+    const content = getFollowupContent(stage, userVal.first_name);
+
+    try {
+      const tgRes = await sendSafeMessage(uid, content.text, content.keyboard);
+      if (tgRes && tgRes.ok) {
+        userVal.followup_sent = true;
+        userVal.followup_sent_at = now;
+        memoryCache.set(String(uid), userVal);
+        results.sent++;
+
+        // Уведомление Юрию о доставленном дожиме
+        const uName = userVal.username ? `${userVal.username}` : `ID ${uid}`;
+        const stageNames = {
+          tripwire: 'Экспресс-Аудит (9 900 ₽)',
+          ecom: 'E-commerce & Магазин со СБП',
+          services: 'Услуги & Онлайн-запись',
+          ai: 'AI-Консультант 24/7',
+          b2b: 'B2B MVP / Кабинеты',
+          start: 'Общая воронка'
+        };
+        const stageLabel = stageNames[stage] || stage;
+
+        if (ADMIN_CHAT_ID) {
+          await sendSafeMessage(
+            ADMIN_CHAT_ID,
+            `🤖 <b>АВТОДОЖИМ ДОСТАВЛЕН КЛИЕНТУ!</b>\n\n` +
+            `👤 <b>Клиент:</b> ${userVal.first_name || 'Клиент'} (${uName})\n` +
+            `🆔 <b>ID:</b> <code>${uid}</code>\n` +
+            `🎯 <b>Ниша:</b> ${stageLabel}\n` +
+            `⏱️ <b>Пауза после активности:</b> ${formatDuration(now - (userVal.last_seen || now))}\n\n` +
+            `✉️ <b>Вклиниться лично:</b>\n` +
+            `<code>/send ${uid} Здравствуйте, ${userVal.first_name || ''}!</code>`
+          );
+        }
+      } else {
+        results.errors++;
+      }
+      await new Promise(r => setTimeout(r, 100));
+    } catch (e) {
+      results.errors++;
+    }
+  }
+
+  if (results.sent > 0) {
+    await saveCrmDataAsync();
+  }
+
+  return results;
 }
 
 // ВЫЗОВ ЖИВОЙ НЕЙРОСЕТИ GROQ (LLM 120B параметров!)
@@ -689,12 +875,16 @@ export default async function handler(req, res) {
   }
 
   if (req.method === 'GET') {
+    if (req.query?.cron === 'followup' || req.headers?.['x-vercel-cron']) {
+      const stats = await runFollowupEngine();
+      return res.status(200).json({ ok: true, cron: 'followup', stats });
+    }
     return res.status(200).json({
       status: 'active',
-      version: '3.0.0-widgets',
+      version: '3.1.0-followup',
       bot: '@radeevich_bot',
       owner: '@radeevich',
-      engine: 'Groq LLM 120B (Active) + CRM',
+      engine: 'Groq LLM 120B (Active) + CRM + AutoFollowup',
       crm_users: memoryCache.size,
       uptime: '24/7/365 Vercel Serverless Webhook',
     });
@@ -702,6 +892,13 @@ export default async function handler(req, res) {
 
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
+  }
+
+  // Фоновая проверка лидов на автодожим раз в ~10 минут при активности
+  const nowReq = Date.now();
+  if (nowReq - lastOpportunisticCheck > 10 * 60 * 1000) {
+    lastOpportunisticCheck = nowReq;
+    runFollowupEngine().catch(e => console.error('Opportunistic followup error:', e));
   }
 
   // 1. Direct AI Chat Widget from website or Telegram Mini App
@@ -851,7 +1048,7 @@ export default async function handler(req, res) {
           ]
         };
         await sendSafeMessage(chatId, text, kb);
-        await sendAlertToYuri(user, '🔥 Изучает воронку E-COMMERCE (Магазин со СБП)');
+        await sendAlertToYuri(user, '🔥 Изучает воронку E-COMMERCE (Магазин со СБП)', 'ecom');
         return res.status(200).json({ ok: true });
       }
 
@@ -876,7 +1073,7 @@ export default async function handler(req, res) {
           ]
         };
         await sendSafeMessage(chatId, text, kb);
-        await sendAlertToYuri(user, '🔥 Изучает воронку УСЛУГИ & ОНЛАЙН-ЗАПИСЬ');
+        await sendAlertToYuri(user, '🔥 Изучает воронку УСЛУГИ & ОНЛАЙН-ЗАПИСЬ', 'services');
         return res.status(200).json({ ok: true });
       }
 
@@ -900,7 +1097,7 @@ export default async function handler(req, res) {
           ]
         };
         await sendSafeMessage(chatId, text, kb);
-        await sendAlertToYuri(user, '🔥 Изучает воронку AI-КОНСУЛЬТАНТ 24/7');
+        await sendAlertToYuri(user, '🔥 Изучает воронку AI-КОНСУЛЬТАНТ 24/7', 'ai');
         return res.status(200).json({ ok: true });
       }
 
@@ -925,7 +1122,7 @@ export default async function handler(req, res) {
           ]
         };
         await sendSafeMessage(chatId, text, kb);
-        await sendAlertToYuri(user, '🔥 Изучает воронку B2B ПОРТАЛЫ & MVP');
+        await sendAlertToYuri(user, '🔥 Изучает воронку B2B ПОРТАЛЫ & MVP', 'b2b');
         return res.status(200).json({ ok: true });
       }
 
@@ -943,12 +1140,38 @@ export default async function handler(req, res) {
         const kb = {
           inline_keyboard: [
             [{ text: '🛡️ Заказать аудит & ТЗ (9 900 ₽) ↗', url: 'https://t.me/radeevich?text=Здравствуйте,%20Юрий!%20Хочу%20заказать%20экспресс-аудит%20и%20ТЗ%20за%209%20900%20рублей.' }],
+            [{ text: '📄 Посмотреть пример готового ТЗ и схемы', callback_data: 'sample_tz' }],
             [{ text: '🧮 Сначала рассчитать смету', web_app: { url: `${WEBAPP_URL}?tab=calc` } }],
             [{ text: '◀️ В главное меню', callback_data: 'back_to_menu' }]
           ]
         };
         await sendSafeMessage(chatId, text, kb);
-        await sendAlertToYuri(user, '🎯 Изучает оффер ЭКСПРЕСС-АУДИТ 9 900 ₽');
+        await sendAlertToYuri(user, '🎯 Изучает оффер ЭКСПРЕСС-АУДИТ 9 900 ₽', 'tripwire');
+        return res.status(200).json({ ok: true });
+      }
+
+      if (cbData === 'sample_tz') {
+        const tzText = '📄 <b>ПРИМЕР ГОТОВОГО АРХИТЕКТУРНОГО ТЗ (PDF/React + Python):</b>\n\n' +
+          '⚡ <b>Стек решения:</b> React 19 + FastAPI (Python 3.12) + PostgreSQL + Telegram Serverless\n' +
+          '💰 <b>Абонентская плата:</b> 0 ₽/мес платформам-конструкторам\n\n' +
+          '📋 <b>Что входит в итоговый артефакт экспресс-аудита:</b>\n' +
+          '1. <b>User Flow:</b> 3-шаговый путь (Каталог → Корзина → СБП в 2 клика без ввода номеров карт).\n' +
+          '2. <b>Архитектура БД:</b> 7 таблиц (users, orders, items, cart, categories, promo, audit_log).\n' +
+          '3. <b>Безопасность:</b> валидация HMAC-SHA256 Telegram initData на стороне Python бэкенда.\n' +
+          '4. <b>Интеграция:</b> вебхуки СБП (0.7% ставка) + выгрузка заказов в CRM / 1С / Google Таблицы.\n' +
+          '5. <b>Юридическая гарантия:</b> 30 дней багфиксов + чистый код в вашем GitHub с 1-го дня.\n\n' +
+          '🛡️ <b>Хотите получить такое же ТЗ под вашу задачу?</b>\n' +
+          '100% стоимости аудита (9 900 ₽) <b>засчитывается в смету разработки</b>!';
+
+        const kb = {
+          inline_keyboard: [
+            [{ text: '🛡️ Заказать Экспресс-Аудит за 9 900 ₽ ↗', url: 'https://t.me/radeevich?text=Здравствуйте,%20Юрий!%20Хочу%20заказать%20экспресс-аудит%20и%20ТЗ%20за%209%20900%20рублей.' }],
+            [{ text: '🧮 Рассчитать смету в калькуляторе', web_app: { url: `${WEBAPP_URL}?tab=calc` } }],
+            [{ text: '◀️ В главное меню', callback_data: 'back_to_menu' }]
+          ]
+        };
+        await sendSafeMessage(chatId, tzText, kb);
+        await sendAlertToYuri(user, '📄 Изучает детальный пример архитектурного ТЗ', 'tripwire');
         return res.status(200).json({ ok: true });
       }
 
@@ -1167,8 +1390,12 @@ export default async function handler(req, res) {
       if (isYuri && (text === '/admin' || text === '⚙️ Админка' || text === '/help_admin')) {
         const adminMenu = 
           '👑 <b>ПАНЕЛЬ УПРАВЛЕНИЯ БОТОМ (@radeevich)</b>\n\n' +
-          '📊 <b>База подписчиков:</b>\n' +
-          '• <code>/stats</code> (или <code>/users</code>, <code>/crm</code>) — Список пользователей, их ID и активность\n\n' +
+          '📊 <b>База подписчиков & CRM:</b>\n' +
+          '• <code>/stats</code> (или <code>/users</code>, <code>/crm</code>) — Список пользователей, их ID и активность\n' +
+          '• <code>/nudges</code> (или <code>/followups</code>) — Диспетчер лидов для автодожима\n\n' +
+          '⚡ <b>Умный автодожим:</b>\n' +
+          '• <code>/nudge [ID]</code> — Отправить персональный автодожим конкретному лиду\n' +
+          '• <code>/nudge all</code> — Отправить автодожим всем готовым лидам прямо сейчас\n\n' +
           '📢 <b>Рассылки и сообщения:</b>\n' +
           '• <code>/send [ID] [текст]</code> — Отправить сообщение конкретному пользователю\n' +
           '• <code>/broadcast [текст]</code> — Разослать сообщение ВСЕМ подписчикам бота\n\n' +
@@ -1190,10 +1417,12 @@ export default async function handler(req, res) {
         for (const [id, val] of memoryCache.entries()) {
           if (String(id) !== '7175213206' && String(id) !== '6577104926' && id !== 'test' && id !== '987654321' && id !== '1234567' && /^\d+$/.test(id)) {
             const timeAgo = formatDuration(Date.now() - (val.last_seen || Date.now()));
+            const funnelLabel = val.funnel_stage ? `[${val.funnel_stage.toUpperCase()}] ` : '';
             listText += `<b>${i++}. ${val.first_name || 'Лид'}</b> (${val.username || id})\n` +
               `   🆔 ID: <code>${id}</code>\n` +
               `   📊 Сообщений: ${val.count || 1} | Был: ${timeAgo} назад\n` +
-              `   ⚡ Последнее: <i>"${(val.last_action || '').slice(0, 45)}..."</i>\n` +
+              `   ⚡ ${funnelLabel}<i>"${(val.last_action || '').slice(0, 45)}..."</i>\n` +
+              `   🤖 Дожать ботом: <code>/nudge ${id}</code>\n` +
               `   ✉️ Написать: <code>/send ${id} Здравствуйте!</code>\n\n`;
           }
         }
@@ -1202,10 +1431,76 @@ export default async function handler(req, res) {
         const statsMsg = `📊 <b>CRM-БАЗА ПОДПИСЧИКОВ @radeevich_bot</b>\n\n` +
           `👥 <b>Всего активных клиентов в базе:</b> ${totalCount}\n\n` +
           (listText || 'Пока нет внешних лидов, база готова к сбору.\n\n') +
-          `💡 <i>Чтобы написать человеку, нажмите на команду <code>/send ID Текст</code> выше.\n` +
-          `Чтобы разослать всем: <code>/broadcast Текст сообщения</code></i>`;
+          `💡 <i>Чтобы дожать человека ботом: <code>/nudge ID</code>\n` +
+          `Чтобы написать лично: <code>/send ID Текст</code></i>`;
 
         await sendSafeMessage(chatId, statsMsg);
+        return res.status(200).json({ ok: true });
+      }
+
+      // Управление автодожимами: /nudge, /nudges, /followups
+      if (isYuri && (text.startsWith('/nudge') || text === '/followups' || text === '/nudges')) {
+        const parts = text.replace(/^\/(?:nudge|nudges|followups)\s*/, '').trim().split(/\s+/);
+        const subCmd = parts[0] ? parts[0].toLowerCase() : '';
+
+        // Вариант 1: /nudge all
+        if (subCmd === 'all') {
+          await sendSafeMessage(chatId, '⏳ <b>Сканирую базу и отправляю автодожимы...</b>');
+          const resStats = await runFollowupEngine();
+          await sendSafeMessage(
+            chatId,
+            `🏁 <b>ИТОГИ АВТОДОЖИМА:</b>\n\n` +
+            `🔍 Проверено лидов: ${resStats.scanned}\n` +
+            `🚀 Успешно отправлено: ${resStats.sent}\n` +
+            `⏭️ Пропущено (не подошли по времени/уже получали): ${resStats.skipped}\n` +
+            `⚠️ Ошибок: ${resStats.errors}`
+          );
+          return res.status(200).json({ ok: true });
+        }
+
+        // Вариант 2: /nudge <ID>
+        if (subCmd && /^\d+$/.test(subCmd)) {
+          await sendSafeMessage(chatId, `⏳ <b>Отправляю персональный автодожим пользователю <code>${subCmd}</code>...</b>`);
+          const resStats = await runFollowupEngine(subCmd);
+          if (resStats.sent > 0) {
+            await sendSafeMessage(chatId, `✅ <b>Персональный автодожим успешно доставлен пользователю <code>${subCmd}</code>!</b>`);
+          } else {
+            await sendSafeMessage(chatId, `⚠️ Не удалось отправить дожим пользователю <code>${subCmd}</code> (возможно, бот заблокирован или ошибка сети).`);
+          }
+          return res.status(200).json({ ok: true });
+        }
+
+        // Вариант 3: /nudges или /followups (список лидов для дожима)
+        await loadCrmData(true);
+        const now = Date.now();
+        let readyList = '';
+        let count = 0;
+
+        for (const [id, val] of memoryCache.entries()) {
+          if (String(id) === '7175213206' || String(id) === '6577104926' || id === 'test' || id === '987654321' || id === '1234567' || !/^\d+$/.test(id)) {
+            continue;
+          }
+          const diff = now - (val.last_seen || 0);
+          const isEligible = !val.followup_sent && diff >= 10 * 60 * 1000 && diff <= 48 * 60 * 60 * 1000;
+          const statusIcon = val.followup_sent ? '✅ Уже отправлен' : (isEligible ? '🔥 Готов к дожиму' : '⏳ Ждёт таймера (менее 10 мин)');
+
+          readyList += `<b>${++count}. ${val.first_name || 'Лид'}</b> (${val.username || id})\n` +
+            `   🆔 ID: <code>${id}</code>\n` +
+            `   🎯 Воронка: <b>${val.funnel_stage || 'start'}</b> | Был: ${formatDuration(diff)} назад\n` +
+            `   📊 Статус: ${statusIcon}\n` +
+            `   ⚡ Дожать ботом: <code>/nudge ${id}</code>\n` +
+            `   ✉️ Написать лично: <code>/send ${id} Здравствуйте!</code>\n\n`;
+        }
+
+        const msg = `⚡ <b>ДИСПЕТЧЕР АВТОДОЖИМОВ (@radeevich)</b>\n\n` +
+          `Всего клиентов в CRM: ${count}\n\n` +
+          (readyList || 'В базе пока нет лидов для дожима.\n\n') +
+          `💡 <b>Команды:</b>\n` +
+          `• <code>/nudge all</code> — Отправить автодожим всем готовым лидам прямо сейчас\n` +
+          `• <code>/nudge [ID]</code> — Отправить персональный дожим конкретному человеку\n` +
+          `• <code>/send [ID] [Текст]</code> — Написать свой текст от лица бота`;
+
+        await sendSafeMessage(chatId, msg);
         return res.status(200).json({ ok: true });
       }
 
@@ -1413,7 +1708,7 @@ export default async function handler(req, res) {
         };
 
         await sendSafeMessage(chatId, startText, keyboard);
-        await sendAlertToYuri(user, 'Запустил воронку продаж (/start)');
+        await sendAlertToYuri(user, 'Запустил воронку продаж (/start)', 'start');
       } else if (text.startsWith('/pdf')) {
         const text = '💼 <b>Портфолио и живые кейсы — Юрий Радеевич (@radeevich):</b>\n\n' +
           'Вместо статичного PDF вы можете открыть интерактивное портфолио с живыми демо-стендами, расчётом сметы и описанием архитектуры:\n\n' +
