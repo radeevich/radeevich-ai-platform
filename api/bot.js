@@ -2,7 +2,7 @@
 // Enterprise Grade Architecture (24/7/365, 0 Rubles, Zero Downtime)
 
 const BOT_TOKEN = process.env.BOT_TOKEN || 'YOUR_TELEGRAM_BOT_TOKEN';
-const ADMIN_CHAT_ID = process.env.ADMIN_CHAT_ID || '6577104926';
+const ADMIN_CHAT_ID = '7175213206';
 const GROQ_API_KEY = process.env.GROQ_API_KEY || 'YOUR_GROQ_API_KEY';
 
 const WEBAPP_URL = 'https://radeevich.ru/app/';
@@ -178,7 +178,7 @@ async function sendSafeMessage(chatId, text, replyMarkup) {
 async function sendAlertToYuri(user, actionText) {
   if (!ADMIN_CHAT_ID) return;
   const uid = user.id;
-  const isYuri = String(uid) === String(ADMIN_CHAT_ID);
+  const isYuri = String(uid) === String(ADMIN_CHAT_ID) || (user.username && user.username.toLowerCase() === 'radeevich') || String(uid) === '7175213206';
 
   if (isYuri) {
     const msg = `🧪 <b>Ваш собственный тест:</b>\n\n` +
@@ -912,7 +912,7 @@ export default async function handler(req, res) {
       const chatId = msg.chat.id;
       const user = msg.from || {};
       const uid = user.id;
-      const isYuri = String(uid) === String(ADMIN_CHAT_ID);
+      const isYuri = String(uid) === String(ADMIN_CHAT_ID) || (user.username && user.username.toLowerCase() === 'radeevich') || String(uid) === '7175213206';
 
       // Входящие файлы (скриншоты, голосовые, документы, стикеры)
       if (!msg.text) {
@@ -979,7 +979,7 @@ export default async function handler(req, res) {
         let i = 1;
 
         for (const [id, val] of memoryCache.entries()) {
-          if (String(id) !== String(ADMIN_CHAT_ID) && id !== 'test' && /^\d+$/.test(id)) {
+          if (String(id) !== '7175213206' && String(id) !== '6577104926' && id !== 'test' && /^\d+$/.test(id)) {
             const timeAgo = formatDuration(Date.now() - (val.last_seen || Date.now()));
             listText += `<b>${i++}. ${val.first_name || 'Лид'}</b> (${val.username || id})\n` +
               `   🆔 ID: <code>${id}</code>\n` +
@@ -1016,7 +1016,7 @@ export default async function handler(req, res) {
         let errors = 0;
 
         for (const [uid, userVal] of memoryCache.entries()) {
-          if (String(uid) === String(ADMIN_CHAT_ID) || uid === 'test' || !/^\d+$/.test(uid)) {
+          if (String(uid) === '7175213206' || String(uid) === '6577104926' || uid === 'test' || !/^\d+$/.test(uid)) {
             continue;
           }
 
