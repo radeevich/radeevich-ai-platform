@@ -5,7 +5,7 @@ const BOT_TOKEN = process.env.BOT_TOKEN || 'YOUR_TELEGRAM_BOT_TOKEN';
 const ADMIN_CHAT_ID = process.env.ADMIN_CHAT_ID || 'YOUR_ADMIN_CHAT_ID';
 const GROQ_API_KEY = process.env.GROQ_API_KEY || 'YOUR_GROQ_API_KEY';
 
-const WEBAPP_URL = 'https://radeevich-tma.vercel.app';
+const WEBAPP_URL = 'https://radeevich.ru/app';
 
 const TELEGRAM_API = `https://api.telegram.org/bot${BOT_TOKEN}`;
 const CRM_STORE_URL = 'https://api.restful-api.dev/objects/ff808181a09d98f701a1f251b16a4b87';
@@ -690,7 +690,7 @@ export default async function handler(req, res) {
         await sendSafeMessage(chatId, text, {
           inline_keyboard: [
             [{ text: '🧮 Открыть интерактивный калькулятор', web_app: { url: `${WEBAPP_URL}?tab=calc` } }],
-            [{ text: '⚡ Протестировать виджет Bot API 10.4', web_app: { url: `${WEBAPP_URL}/widget_demo.html` } }],
+            [{ text: '⚡ Протестировать виджет Bot API 10.4', web_app: { url: 'https://radeevich.ru/widget_demo.html' } }],
             [{ text: '💬 Обсудить задачу напрямую с Юрием ↗', url: 'https://t.me/radeevich' }],
           ],
         });
