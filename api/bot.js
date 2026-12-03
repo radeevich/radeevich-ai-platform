@@ -923,6 +923,16 @@ export default async function handler(req, res) {
     return res.status(200).end();
   }
 
+  // Защита от флуда и DDoS: Rate Limit 15 запросов в минуту на один IP (для GET и POST)
+  // Исключаем доверенные IP-диапазоны серверов самого Telegram (149.154.* и 91.108.*)
+  const clientIp = (req.headers['x-forwarded-for'] || req.socket?.remoteAddress || '127.0.0.1').split(',')[0].trim();
+  const isTgServer = /^(149\.154\.|91\.108\.)/.test(clientIp);
+
+  if (!isTgServer && checkRateLimit(clientIp, 15, 60000)) {
+    res.setHeader('Retry-After', '60');
+    return res.status(429).json({ ok: false, error: 'Too Many Requests', code: 429 });
+  }
+
   // 2. Безопасный GET (без утечки версии, моделей, CRM и внутренней карты архитектуры)
   if (req.method === 'GET') {
     if (req.query?.cron === 'followup' || req.headers?.['x-vercel-cron']) {
@@ -946,12 +956,6 @@ export default async function handler(req, res) {
   // 1. Direct AI Chat Widget from website or Telegram Mini App
   if (req.body && req.body.action === 'ai_chat') {
     try {
-      // Защита Rate Limit: макс 15 запросов в минуту с одного IP
-      const clientIp = (req.headers['x-forwarded-for'] || req.socket?.remoteAddress || '127.0.0.1').split(',')[0].trim();
-      if (checkRateLimit(clientIp, 15, 60000)) {
-        return res.status(429).json({ ok: false, error: 'Слишком много запросов. Пожалуйста, подождите 1 минуту.' });
-      }
-
       const userMessage = (req.body.message || '').trim();
       const source = req.body.source || 'website';
       const history = Array.isArray(req.body.history) ? req.body.history : [];
