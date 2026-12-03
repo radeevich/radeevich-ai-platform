@@ -242,13 +242,12 @@ async function callGroqLLM(userQuery, history = []) {
       headers: {
         'Authorization': `Bearer ${GROQ_API_KEY}`,
         'Content-Type': 'application/json',
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
       },
       body: JSON.stringify({
-        model: 'qwen/qwen3.8-27b',
+        model: 'llama-3.3-70b-versatile',
         messages: messages,
-        max_tokens: 350,
-        temperature: 0.25,
+        max_tokens: 450,
+        temperature: 0.3,
       }),
     });
     clearTimeout(timeout);
@@ -339,7 +338,7 @@ async function generateCMO(type, query) {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        model: 'qwen/qwen3.8-27b',
+        model: 'llama-3.3-70b-versatile',
         messages: [
           { role: 'system', content: CMO_PROMPT },
           { role: 'user', content: userInstruction }
