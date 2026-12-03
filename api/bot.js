@@ -90,9 +90,12 @@ async function loadCrmData(force = false) {
         if (id === '987654321' || id === '1234567' || id === 'test') continue;
         if (memoryCache.has(id)) {
           const local = memoryCache.get(id);
-          if ((local.last_seen || 0) <= (val.last_seen || 0)) {
-            memoryCache.set(String(id), val);
-          }
+          memoryCache.set(String(id), {
+            ...val,
+            ...local,
+            followup_sent: Boolean(val.followup_sent || local.followup_sent),
+            last_seen: Math.max(local.last_seen || 0, val.last_seen || 0),
+          });
         } else {
           memoryCache.set(String(id), val);
         }
@@ -122,9 +125,14 @@ async function saveCrmDataAsync() {
 
     for (const [id, val] of memoryCache.entries()) {
       if (id === '987654321' || id === '1234567' || id === 'test') continue;
-      if (!merged[id] || (val.last_seen || 0) >= (merged[id].last_seen || 0)) {
-        merged[id] = val;
-      }
+      const remote = merged[id] || {};
+      merged[id] = {
+        ...remote,
+        ...val,
+        followup_sent: Boolean(remote.followup_sent || val.followup_sent),
+        last_seen: Math.max(remote.last_seen || 0, val.last_seen || 0),
+        count: Math.max(remote.count || 1, val.count || 1),
+      };
     }
 
     // 3. Обновляем локальный кэш
@@ -212,7 +220,7 @@ async function trackUser(user, actionText, explicitStage = null) {
     });
   }
 
-  saveCrmDataAsync();
+  await saveCrmDataAsync();
   return { statusType, badgeTitle, statsInfo };
 }
 
